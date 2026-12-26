@@ -54,6 +54,41 @@ class AgentPreferencesTests(unittest.TestCase):
         with self.assertRaisesRegex(AgentRequestError, "max_pages"):
             apply_preferences(load_config(), {"max_pages": 11})
 
+    def test_blocked_company_reasons_roundtrip_and_validation(self):
+        config = load_config()
+        updated, changes = apply_preferences(config, {
+            "blocked_companies": ["某公司"],
+            "blocked_company_reasons": {"某公司": "欠薪"},
+        })
+
+        self.assertEqual(updated["profile"]["blocked_companies"], ["某公司"])
+        self.assertEqual(updated["profile"]["blocked_company_reasons"], {"某公司": "欠薪"})
+        self.assertTrue(any(
+            change["path"].startswith("profile.blocked_company_reasons") for change in changes
+        ))
+        self.assertEqual(agent_preferences(updated)["blocked_company_reasons"], {"某公司": "欠薪"})
+
+        empty_reason, _ = apply_preferences(load_config(), {"blocked_company_reasons": {"某公司": " "}})
+        self.assertEqual(empty_reason["profile"]["blocked_company_reasons"], {"某公司": ""})
+
+        for invalid in (
+            ["某公司"],
+            {"": "原因"},
+            {"规则名": 123},
+            {"规则名": ["原因"]},
+        ):
+            with self.subTest(invalid=invalid):
+                with self.assertRaisesRegex(AgentRequestError, "blocked_company_reasons"):
+                    apply_preferences(load_config(), {"blocked_company_reasons": invalid})
+
+    def test_agent_preferences_normalizes_hand_edited_reasons(self):
+        config = load_config()
+        config["profile"]["blocked_company_reasons"] = {" 某公司 ": "欠薪", "正常公司": 996, 123: "跳过", "空值": None}
+
+        preferences = agent_preferences(config)
+
+        self.assertEqual(preferences["blocked_company_reasons"], {"某公司": "欠薪", "正常公司": "996"})
+
 
 if __name__ == "__main__":
     unittest.main()

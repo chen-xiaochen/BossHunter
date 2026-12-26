@@ -448,6 +448,19 @@ export default function ConfigPage() {
             <Field label="屏蔽公司">
               <TagsInput value={config.profile?.blocked_companies || []} onChange={v => updateConfig('profile.blocked_companies', v)} placeholder="输入公司名称或关键词" />
               <p className="mt-1 text-xs text-muted">公司名包含这些词时不采集，也不会进入 AI 评分。</p>
+              {(config.profile?.blocked_companies || []).filter((rule: string) => rule.trim()).map((rule: string) => (
+                <label key={rule} className="mt-2 block text-xs text-muted">
+                  “{rule}”的拒绝原因（可选）
+                  <input
+                    value={(config.profile?.blocked_company_reasons || {})[rule] ?? ''}
+                    onChange={event => updateConfig('profile.blocked_company_reasons', {
+                      ...(config.profile?.blocked_company_reasons || {}),
+                      [rule]: event.target.value,
+                    })}
+                    className="mt-1 w-full rounded-xl border border-card-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+                  />
+                </label>
+              ))}
             </Field>
             <div className="flex items-center justify-between">
               <label className="text-xs text-foreground">接受实习/管培岗位</label>

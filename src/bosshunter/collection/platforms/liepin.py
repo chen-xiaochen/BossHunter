@@ -45,7 +45,7 @@ from bosshunter.db import (
     prune_page_progress,
     upsert_page_progress,
 )
-from bosshunter.job_filters import matching_blocked_company, matching_deal_breaker
+from bosshunter.job_filters import blocked_company_reason, matching_blocked_company, matching_deal_breaker
 from bosshunter.throttle import SendWindowChecker, should_take_day_off
 
 
@@ -291,7 +291,8 @@ class LiepinCollector:
         if matched := matching_deal_breaker(candidate.title, profile.get("deal_breakers") or []):
             return f"职位名命中排除词：{matched}"
         if matched := matching_blocked_company(candidate.company, profile.get("blocked_companies") or []):
-            return f"公司命中屏蔽规则：{matched}"
+            reason = blocked_company_reason(matched, profile.get("blocked_company_reasons"))
+            return f"公司命中屏蔽规则：{matched}（原因：{reason}）" if reason else f"公司命中屏蔽规则：{matched}"
         if matched := matching_deal_breaker(candidate.jd, profile.get("jd_deal_breakers") or []):
             return f"JD 命中排除词：{matched}"
         allow_internship = bool(profile.get("allow_internship", False))

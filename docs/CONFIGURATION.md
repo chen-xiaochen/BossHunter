@@ -33,7 +33,7 @@
 
 | 配置段 | 关键字段 | 说明 |
 |---|---|---|
-| `profile` | `resume_path`, `salary_min/max`, `deal_breakers` | 简历、期望薪资与排除条件 |
+| `profile` | `resume_path`, `salary_min/max`, `deal_breakers`, `blocked_companies`, `blocked_company_reasons` | 简历、期望薪资、排除条件与屏蔽公司（可为每条屏蔽规则标注拒绝原因） |
 | `search` | `keywords`, `cities`, `max_pages` | 默认搜索策略 |
 | `platforms` | `boss`, `zhilian`, `51job`, `liepin`, `yupao` | 各平台开关与独立搜索条件 |
 | `collection` | `daily_search_page_limit`, `risk_pause_*` | 采集额度与风险暂停策略 |

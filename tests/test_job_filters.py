@@ -3,6 +3,7 @@ import unittest
 
 from bosshunter.ai.prefilter import quick_score
 from bosshunter.job_filters import (
+    blocked_company_reason,
     city_match_clause,
     matching_blocked_company,
     matching_deal_breaker,
@@ -201,6 +202,41 @@ class BlockedCompanyEdgeCaseTests(unittest.TestCase):
         result = matching_blocked_company("ABC科技", ["abc", "科技"])
 
         self.assertEqual(result, "abc")
+
+
+class BlockedCompanyReasonTests(unittest.TestCase):
+    def test_configured_reason_is_returned_for_matched_rule(self):
+        self.assertEqual(blocked_company_reason("某公司", {"某公司": "裁员风波"}), "裁员风波")
+
+    def test_reason_key_tolerates_surrounding_whitespace(self):
+        self.assertEqual(blocked_company_reason("某公司", {"  某公司 ": "外包"}), "外包")
+
+    def test_missing_reason_returns_empty_string(self):
+        self.assertEqual(blocked_company_reason("某公司", None), "")
+        self.assertEqual(blocked_company_reason("某公司", {}), "")
+        self.assertEqual(blocked_company_reason("某公司", {"别的公司": "原因"}), "")
+        self.assertEqual(blocked_company_reason("某公司", {"某公司": ""}), "")
+
+    def test_non_string_values_follow_rule_normalization_style(self):
+        self.assertEqual(blocked_company_reason("某公司", {"某公司": 996}), "996")
+        self.assertEqual(blocked_company_reason("某公司", {"某公司": None}), "")
+        self.assertEqual(blocked_company_reason("某公司", {"某公司": ["x"]}), "")
+
+    def test_non_string_keys_are_skipped(self):
+        self.assertEqual(blocked_company_reason("某公司", {123: "原因"}), "")
+        self.assertEqual(blocked_company_reason("某公司", {("某公司", "原因"): "外包"}), "")
+
+    def test_quick_score_appends_configured_reason_to_blocked_company_message(self):
+        score, reason = quick_score(
+            {"title": "产品经理", "company": "某公司科技有限公司", "salary": "20-30K"},
+            {"profile": {
+                "blocked_companies": ["某公司"],
+                "blocked_company_reasons": {"某公司": "裁员风波"},
+            }},
+        )
+
+        self.assertEqual(score, 0)
+        self.assertEqual(reason, "触发公司屏蔽: 某公司（原因：裁员风波）")
 
 
 class SalaryParseEdgeCaseTests(unittest.TestCase):

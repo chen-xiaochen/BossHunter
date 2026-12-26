@@ -137,6 +137,7 @@ DEFAULTS: dict[str, Any] = {
         "deal_breakers": [],
         "jd_deal_breakers": [],
         "blocked_companies": [],
+        "blocked_company_reasons": {},
     },
     "search": {
         "keywords": [],

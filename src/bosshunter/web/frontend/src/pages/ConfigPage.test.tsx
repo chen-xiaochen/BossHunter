@@ -305,3 +305,25 @@ it('expands anti-monitoring section when navigated with ?section=throttle', asyn
     window.history.replaceState({}, '', originalUrl)
   }
 })
+
+it('edits per-rule blocked company reasons and saves them with the config', async () => {
+  let saved: Record<string, any> = {
+    profile: { blocked_companies: ['某公司', '黑心厂'], blocked_company_reasons: { '黑心厂': '拖欠工资' } },
+    ai: { service: 'anthropic', provider: 'anthropic', model: 'm' },
+  }
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    let body: unknown = {}
+    if (url === '/api/config') {
+      if (init?.method === 'POST') { saved = JSON.parse(String(init.body)); body = { success: true } }
+      else body = saved
+    }
+    return new Response(JSON.stringify(body), { status: 200 })
+  }))
+  render(<ConfigPage />)
+  expect((await screen.findByLabelText('“黑心厂”的拒绝原因（可选）') as HTMLInputElement).value).toBe('拖欠工资')
+  fireEvent.change(screen.getByLabelText('“某公司”的拒绝原因（可选）'), { target: { value: '欠薪' } })
+  fireEvent.click(screen.getByRole('button', { name: '保存' }))
+  await screen.findByText('配置已保存')
+  expect(saved.profile.blocked_company_reasons).toEqual({ '黑心厂': '拖欠工资', '某公司': '欠薪' })
+})
