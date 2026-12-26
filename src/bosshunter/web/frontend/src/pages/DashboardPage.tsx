@@ -1877,6 +1877,10 @@ function JobsPoolView({ updateJobStatus }: { updateJobStatus: (jobId: string, st
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [notice, setNotice] = useState('')
   const [blockedCompanies, setBlockedCompanies] = useState<string[]>([])
+  const blockedReasonsRef = useRef<Record<string, string>>({})
+  const [blockDialog, setBlockDialog] = useState<{ company: string; rules: string[] } | null>(null)
+  const [blockReason, setBlockReason] = useState('')
+  const [blockSaving, setBlockSaving] = useState(false)
   const [blockingJobId, setBlockingJobId] = useState<string | null>(null)
   const blockingCompanyRef = useRef(false)
   const [showRecycleBin, setShowRecycleBin] = useState(false)
@@ -1902,9 +1906,16 @@ function JobsPoolView({ updateJobStatus }: { updateJobStatus: (jobId: string, st
         .then(async res => {
           if (!res.ok) return
           const data = await res.json()
-          if (!controller.signal.aborted && Array.isArray(data.preferences?.blocked_companies)) {
-            setBlockedCompanies(data.preferences.blocked_companies)
+          if (controller.signal.aborted || !Array.isArray(data.preferences?.blocked_companies)) return
+          setBlockedCompanies(data.preferences.blocked_companies)
+          const rawReasons = data.preferences?.blocked_company_reasons
+          const reasons: Record<string, string> = {}
+          if (rawReasons && typeof rawReasons === 'object') {
+            for (const [key, value] of Object.entries(rawReasons)) {
+              if (typeof value === 'string') reasons[key] = value
+            }
           }
+          blockedReasonsRef.current = reasons
         })
         .catch(() => { /* 点击屏蔽时会重新读取，并显示读取错误。 */ })
     }
@@ -2007,6 +2018,23 @@ function JobsPoolView({ updateJobStatus }: { updateJobStatus: (jobId: string, st
     }
   }
 
+  const readBlockedState = async (): Promise<{ rules: string[]; reasons: Record<string, string> }> => {
+    const res = await fetch('/api/agent/state', { cache: 'no-store' })
+    const data = await res.json()
+    const rules = data.preferences?.blocked_companies
+    if (!res.ok || !Array.isArray(rules) || !rules.every(rule => typeof rule === 'string')) {
+      throw new Error(data.error || '读取屏蔽名单失败，请重试。')
+    }
+    const rawReasons = data.preferences?.blocked_company_reasons
+    const reasons: Record<string, string> = {}
+    if (rawReasons && typeof rawReasons === 'object') {
+      for (const [key, value] of Object.entries(rawReasons)) {
+        if (typeof value === 'string') reasons[key] = value
+      }
+    }
+    return { rules, reasons }
+  }
+
   const blockCompany = async (job: Job) => {
     const company = (job.company || '').trim()
     if (!company || blockingCompanyRef.current) return
@@ -2014,46 +2042,67 @@ function JobsPoolView({ updateJobStatus }: { updateJobStatus: (jobId: string, st
     setBlockingJobId(job.id)
     setNotice('正在读取屏蔽名单并准备配置预览…')
     try {
-      const readRules = async (): Promise<string[]> => {
-        const res = await fetch('/api/agent/state', { cache: 'no-store' })
-        const data = await res.json()
-        const rules = data.preferences?.blocked_companies
-        if (!res.ok || !Array.isArray(rules) || !rules.every(rule => typeof rule === 'string')) {
-          throw new Error(data.error || '读取屏蔽名单失败，请重试。')
-        }
-        return rules
-      }
-      const current = await readRules()
+      const { rules: current, reasons } = await readBlockedState()
+      blockedReasonsRef.current = reasons
       setBlockedCompanies(current)
       const existing = current.find(rule => rule.trim() && company.toLowerCase().includes(rule.trim().toLowerCase()))
       if (existing) {
         setSelectedIds([])
         setPage(0)
         refreshJobs()
-        setNotice(`“${company}”已被“${existing}”屏蔽。可在配置 → 个人信息 → 屏蔽公司中解除。`)
+        const existingReason = (reasons[existing] || '').trim()
+        setNotice(`“${company}”已被“${existing}”屏蔽${existingReason ? `（原因：${existingReason}）` : ''}。可在配置 → 个人信息 → 屏蔽公司中解除。`)
         return
       }
-      const preferences = { blocked_companies: [...current, company] }
-      await postJobAction('/api/agent/config/preview', { preferences })
-      if (!window.confirm(`配置预览\n新增屏蔽公司：${company}\n已有屏蔽规则：${current.join('、') || '无'}\n\n保存后，公司名包含“${company}”的岗位将从列表隐藏，并跳过后续采集和评分。岗位记录和投递状态保留。\n可在“配置 → 个人信息 → 屏蔽公司”中解除，解除后恢复显示。\n\n确认保存？`)) {
-        setNotice('已取消屏蔽，配置未修改。')
-        return
-      }
-      // 确认期间可能在其他页面修改了名单，避免用旧预览覆盖新规则。
-      const latest = await readRules()
-      if (JSON.stringify(latest) !== JSON.stringify(current)) {
-        setBlockedCompanies(latest)
-        throw new Error('屏蔽名单已变化，请重新点击“屏蔽公司”查看最新预览。')
-      }
-      const result = await postJobAction('/api/agent/config/apply', { preferences, confirm: true })
-      setBlockedCompanies(result.preferences.blocked_companies)
-      window.dispatchEvent(new Event('bosshunter-config-saved'))
-      setNotice(`已屏蔽“${company}”，匹配岗位已从列表隐藏，记录保留；解除屏蔽后恢复显示。`)
+      await postJobAction('/api/agent/config/preview', { preferences: { blocked_companies: [...current, company] } })
+      setBlockReason('')
+      setBlockDialog({ company, rules: current })
+      setNotice('')
     } catch (cause) {
       setNotice(cause instanceof Error ? cause.message : '屏蔽公司失败，请重试。')
     } finally {
       blockingCompanyRef.current = false
       setBlockingJobId(null)
+    }
+  }
+
+  const cancelBlockCompany = () => {
+    setBlockDialog(null)
+    setBlockReason('')
+    setNotice('已取消屏蔽，配置未修改。')
+  }
+
+  const confirmBlockCompany = async () => {
+    const dialog = blockDialog
+    if (!dialog || !dialog.company || blockingCompanyRef.current) return
+    blockingCompanyRef.current = true
+    setBlockSaving(true)
+    try {
+      // 确认期间可能在其他页面修改了名单，避免用旧预览覆盖新规则。
+      const latest = await readBlockedState()
+      if (JSON.stringify(latest.rules) !== JSON.stringify(dialog.rules)) {
+        blockedReasonsRef.current = latest.reasons
+        setBlockedCompanies(latest.rules)
+        setBlockDialog({ ...dialog, rules: latest.rules })
+        throw new Error('屏蔽名单已变化，请重新点击“屏蔽公司”查看最新预览。')
+      }
+      const reason = blockReason.trim()
+      const preferences: Record<string, unknown> = { blocked_companies: [...dialog.rules, dialog.company] }
+      if (reason) {
+        preferences.blocked_company_reasons = { ...latest.reasons, [dialog.company]: reason }
+      }
+      const result = await postJobAction('/api/agent/config/apply', { preferences, confirm: true })
+      blockedReasonsRef.current = { ...latest.reasons, ...(result.preferences?.blocked_company_reasons || {}) }
+      setBlockedCompanies(result.preferences.blocked_companies)
+      window.dispatchEvent(new Event('bosshunter-config-saved'))
+      setBlockDialog(null)
+      setBlockReason('')
+      setNotice(`已屏蔽“${dialog.company}”，匹配岗位已从列表隐藏，记录保留；解除屏蔽后恢复显示。`)
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : '屏蔽公司失败，请重试。')
+    } finally {
+      blockingCompanyRef.current = false
+      setBlockSaving(false)
     }
   }
 
@@ -2347,6 +2396,31 @@ function JobsPoolView({ updateJobStatus }: { updateJobStatus: (jobId: string, st
         sortOrder={sortOrder}
         onSortChange={changeSort}
       />
+      {blockDialog && (
+        <div role="dialog" aria-modal="true" aria-label="屏蔽公司" className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-5">
+          <div className="w-full max-w-md rounded-3xl border border-card-border bg-card p-6 shadow-2xl">
+            <h3 className="text-xl font-black">屏蔽公司</h3>
+            <p className="mt-2 text-sm leading-6 text-muted">
+              新增屏蔽规则：“{blockDialog.company}”；已有规则：{blockDialog.rules.join('、') || '无'}。
+              保存后，公司名包含该词的岗位将从列表隐藏，并跳过后续采集和评分，岗位记录和投递状态保留。
+              可在“配置 → 个人信息 → 屏蔽公司”中解除，解除后恢复显示。
+            </p>
+            <label className="mt-4 block text-xs font-bold text-muted">
+              拒绝原因（可选）
+              <input
+                value={blockReason}
+                onChange={event => setBlockReason(event.target.value)}
+                placeholder="如：已投过、外包；会显示在过滤记录中"
+                className="mt-1 w-full rounded-xl border border-card-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+              />
+            </label>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button variant="secondary" disabled={blockSaving} onClick={cancelBlockCompany}>取消</Button>
+              <Button disabled={blockSaving} onClick={() => void confirmBlockCompany()}>{blockSaving ? '保存中…' : '确认屏蔽'}</Button>
+            </div>
+          </div>
+        </div>
+      )}
       <ScoreJobsDialog
         open={showScoreDialog}
         selectedJobIds={selectedIds}

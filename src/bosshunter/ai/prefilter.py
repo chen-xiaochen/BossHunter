@@ -4,6 +4,7 @@ import re
 
 from bosshunter.employment import internship_rejection
 from bosshunter.job_filters import (
+    blocked_company_reason,
     hr_active_limit_days,
     matching_blocked_company,
     matching_deal_breaker,
@@ -32,7 +33,9 @@ def quick_score(job: dict, config: dict) -> tuple[int, str]:
 
     blocked_company = matching_blocked_company(company, blocked_companies)
     if blocked_company:
-        return 0, f"触发公司屏蔽: {blocked_company}"
+        reason = blocked_company_reason(blocked_company, profile.get("blocked_company_reasons"))
+        message = f"触发公司屏蔽: {blocked_company}（原因：{reason}）" if reason else f"触发公司屏蔽: {blocked_company}"
+        return 0, message
 
     if _ANONYMOUS_COMPANY_PATTERN.search(company):
         return 0, "匿名公司岗位"

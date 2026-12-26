@@ -87,7 +87,9 @@ After the user confirms the preview, send the identical request to
 `/api/agent/config/apply` with a top-level `"confirm": true`.
 
 The supported preference fields are `keywords`, `cities`, `salary`,
-`deal_breakers`, `jd_deal_breakers`, `blocked_companies`, `education`,
+`deal_breakers`, `jd_deal_breakers`, `blocked_companies`,
+`blocked_company_reasons` (a rule-to-reason map; keys must match
+`blocked_companies` entries, values are optional reason text), `education`,
 `recruitment_type`, `allow_internship`, `score_threshold`, `platform_order`,
 and `max_pages`. All other configuration, including AI credentials, sending
 limits, delivery settings, and browser safety settings, is rejected.

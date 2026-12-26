@@ -597,6 +597,46 @@ class SharedProcessorTests(TestCase):
             ).run(_options())
         self.assertEqual(result["platforms"]["boss"]["filtered"], 1)
 
+    def test_inspect_blocked_company_message_appends_configured_reason(self):
+        events = []
+        c = _candidate("boss", "x")
+        c = JobCandidate(**{**c.__dict__, "company": "黑名单公司"})
+        registry = CollectorRegistry({"boss": lambda: _FakeCollector("boss", events, [c])})
+        with tempfile.TemporaryDirectory() as tmp:
+            result = CollectionOrchestrator(
+                {"profile": {
+                    "blocked_companies": ["黑名单公司"],
+                    "blocked_company_reasons": {"黑名单公司": "欠薪"},
+                }},
+                db_path=Path(tmp) / "test.db", registry=registry,
+            ).run(_options())
+        state = result["platforms"]["boss"]
+        self.assertEqual(state["filtered"], 1)
+        self.assertEqual(
+            [record["reason"] for record in state["filter_records"]],
+            ["公司命中屏蔽规则：黑名单公司（原因：欠薪）"],
+        )
+
+    def test_inspect_blocked_company_message_without_reason_stays_unchanged(self):
+        events = []
+        c = _candidate("boss", "x")
+        c = JobCandidate(**{**c.__dict__, "company": "黑名单公司"})
+        registry = CollectorRegistry({"boss": lambda: _FakeCollector("boss", events, [c])})
+        with tempfile.TemporaryDirectory() as tmp:
+            result = CollectionOrchestrator(
+                {"profile": {
+                    "blocked_companies": ["黑名单公司"],
+                    "blocked_company_reasons": {"别的公司": "欠薪"},
+                }},
+                db_path=Path(tmp) / "test.db", registry=registry,
+            ).run(_options())
+        state = result["platforms"]["boss"]
+        self.assertEqual(state["filtered"], 1)
+        self.assertEqual(
+            [record["reason"] for record in state["filter_records"]],
+            ["公司命中屏蔽规则：黑名单公司"],
+        )
+
     def test_save_filters_jd_deal_breaker(self):
         events = []
         c = _candidate("boss", "x", "正常岗位")

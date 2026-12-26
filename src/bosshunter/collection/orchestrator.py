@@ -31,6 +31,7 @@ from bosshunter.collection_run_store import (
 from bosshunter.db import get_db, insert_job_if_new, job_identity_exists, recompute_outsourcing
 from bosshunter.employment import internship_config_error
 from bosshunter.job_filters import (
+    blocked_company_reason,
     hr_activity_filter_reason,
     matching_blocked_company,
     matching_deal_breaker,
@@ -355,7 +356,9 @@ class _SharedProcessor:
             self.event(message=f"职位名命中排除词：{matched}", increment_filtered=True, filtered_candidate=candidate)
             return False
         if matched := matching_blocked_company(candidate.company, profile.get("blocked_companies") or []):
-            self.event(message=f"公司命中屏蔽规则：{matched}", increment_filtered=True, filtered_candidate=candidate)
+            reason = blocked_company_reason(matched, profile.get("blocked_company_reasons"))
+            message = f"公司命中屏蔽规则：{matched}（原因：{reason}）" if reason else f"公司命中屏蔽规则：{matched}"
+            self.event(message=message, increment_filtered=True, filtered_candidate=candidate)
             return False
         self.event()
         return True

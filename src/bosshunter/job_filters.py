@@ -121,6 +121,26 @@ def matching_blocked_company(company: str, blocked_companies: list[str]) -> str 
     return None
 
 
+def blocked_company_reason(matched_rule: str, reasons: object) -> str:
+    """Return the configured rejection reason for a matched blocked-company rule.
+
+    ``reasons`` maps rule text to a free-text reason; keys are matched after
+    stripping whitespace, values follow the same tolerance as
+    ``_normalized_rules`` (numbers become text, anything else is skipped).
+    """
+    if not isinstance(reasons, dict) or not matched_rule:
+        return ""
+    for key, value in reasons.items():
+        if not isinstance(key, str) or key.strip() != matched_rule:
+            continue
+        if isinstance(value, str):
+            return value.strip()
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return str(value)
+        return ""
+    return ""
+
+
 _HR_ACTIVE_NOISE = ("来自boss直聘", "boss直聘", "kanzhun", "直聘", "boss", "来自")
 _HR_ACTIVE_DURATION_RE = re.compile(
     r"(?:近|最近)?([0-9]{1,4}|[一二两三四五六七八九]?十[一二三四五六七八九]?|[一二两三四五六七八九])"

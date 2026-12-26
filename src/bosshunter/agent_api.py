@@ -18,9 +18,10 @@ AGENT_API_VERSION = "v1"
 PLATFORMS = tuple(PLATFORM_LABELS)
 _TEXT_LIST_FIELDS = ("keywords", "cities", "deal_breakers", "jd_deal_breakers", "blocked_companies")
 _OPTIONAL_TEXT_FIELDS = ("education", "recruitment_type")
-_ALLOWED_FIELDS = frozenset(
-    (*_TEXT_LIST_FIELDS, *_OPTIONAL_TEXT_FIELDS, "salary", "allow_internship", "score_threshold", "platform_order", "max_pages")
-)
+_ALLOWED_FIELDS = frozenset((
+    *_TEXT_LIST_FIELDS, *_OPTIONAL_TEXT_FIELDS, "blocked_company_reasons", "salary",
+    "allow_internship", "score_threshold", "platform_order", "max_pages",
+))
 _MAX_AGENT_EVALUATIONS = 10
 _GREETING_URL_PATTERN = re.compile(r"(?i)(?:https?://|www\.|[a-z0-9-]+\.[a-z]{2,})(?:/[^\s]*)?")
 
@@ -119,6 +120,7 @@ def agent_preferences(config: dict[str, Any]) -> dict[str, Any]:
         "deal_breakers": _string_list(profile.get("deal_breakers")),
         "jd_deal_breakers": _string_list(profile.get("jd_deal_breakers")),
         "blocked_companies": _string_list(profile.get("blocked_companies")),
+        "blocked_company_reasons": _string_dict(profile.get("blocked_company_reasons")),
         "education": str(profile.get("education") or ""),
         "recruitment_type": str(profile.get("recruitment_type") or ""),
         "allow_internship": bool(profile.get("allow_internship", False)),
@@ -155,6 +157,11 @@ def apply_preferences(config: dict[str, Any], preferences: Any) -> tuple[dict[st
     for field in _OPTIONAL_TEXT_FIELDS:
         if field in preferences:
             profile[field] = _validated_optional_text(field, preferences[field])
+
+    if "blocked_company_reasons" in preferences:
+        profile["blocked_company_reasons"] = _validated_string_dict(
+            "blocked_company_reasons", preferences["blocked_company_reasons"],
+        )
 
     if "cities" in preferences:
         cities = list(search["cities"])
@@ -257,6 +264,39 @@ def _validated_optional_text(field: str, value: Any) -> str:
     if not isinstance(value, str) or len(value.strip()) > 60:
         raise AgentRequestError(f"{field} 必须是不超过 60 字的文本")
     return value.strip()
+
+
+def _string_dict(value: Any) -> dict[str, str]:
+    """Tolerate hand-edited rule-to-reason maps when exposing preferences."""
+    if not isinstance(value, dict):
+        return {}
+    result: dict[str, str] = {}
+    for key, reason in value.items():
+        if not isinstance(key, str) or not key.strip():
+            continue
+        if isinstance(reason, str):
+            result[key.strip()] = reason.strip()
+        elif isinstance(reason, (int, float)) and not isinstance(reason, bool):
+            result[key.strip()] = str(reason)
+    return result
+
+
+def _validated_string_dict(field: str, value: Any) -> dict[str, str]:
+    if not isinstance(value, dict):
+        raise AgentRequestError(f"{field} 必须是屏蔽规则到拒绝原因的映射")
+    if len(value) > 30:
+        raise AgentRequestError(f"{field} 最多包含 30 项")
+    result: dict[str, str] = {}
+    for key, reason in value.items():
+        if not isinstance(key, str):
+            raise AgentRequestError(f"{field} 的规则名只能是字符串")
+        cleaned_key = key.strip()
+        if not cleaned_key or len(cleaned_key) > 120:
+            raise AgentRequestError(f"{field} 的规则名包含空值或过长文本")
+        if not isinstance(reason, str) or len(reason.strip()) > 120:
+            raise AgentRequestError(f"{field} 的原因必须是不超过 120 字的文本")
+        result[cleaned_key] = reason.strip()
+    return result
 
 
 def _validated_number(field: str, value: Any, minimum: int, maximum: int) -> int:
