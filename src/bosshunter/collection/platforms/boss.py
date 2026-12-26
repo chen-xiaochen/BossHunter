@@ -375,6 +375,11 @@ JS_EXTRACT_DETAIL = """
         if (text.includes('人')) info.company_size = text;
         else if (!info.company_industry) info.company_industry = text;
     });
+    // 工作地点区块：优先 .job-address，页面改版时取不到留空，由选择器维护单独兜底。
+    info.company_address = document.querySelector('.job-address')?.textContent?.trim()
+        || document.querySelector('.work-address')?.textContent?.trim()
+        || document.querySelector('.job-sec-text .job-address')?.textContent?.trim()
+        || '';
     // .job-boss-info holds the HR name and online tag; .boss-info-attr only holds "company · title".
     const bossCard = document.querySelector('.job-boss-info');
     const bossAttr = document.querySelector('.boss-info-attr');
@@ -1192,6 +1197,7 @@ class BossCollector:
             hr_active=str(detail.get("hr_active") or "").strip(),
             company_size=str(detail.get("company_size") or "").strip(),
             company_industry=str(detail.get("company_industry") or "").strip(),
+            company_address=str(detail.get("company_address") or candidate.company_address).strip(),
             url=detail_url,
             source_keyword=candidate.source_keyword,
             employment_source=candidate.employment_source,

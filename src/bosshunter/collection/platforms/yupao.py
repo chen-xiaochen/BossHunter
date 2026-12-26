@@ -126,7 +126,7 @@ def parse_detail(page: dict, city: str, keyword: str, url: str) -> JobCandidate:
     return JobCandidate(
         platform="yupao", source_job_id=job_id(url), title=title, company=company.strip(),
         salary=salary, city=reported_city, education=education[0] if education else "",
-        jd=jd, url=url, source_keyword=keyword,
+        jd=jd, company_address=address, url=url, source_keyword=keyword,
     )
 
 

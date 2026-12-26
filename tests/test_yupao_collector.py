@@ -146,6 +146,14 @@ def test_public_search_and_manual_delivery(tmp_path):
         conn.close()
 
 
+def test_detail_address_is_saved_as_company_address():
+    pages, saved = Pages(), []
+    assert run(pages, hooks(saved)).status == "completed"
+    assert len(saved) == 1
+    assert saved[0].company_address == "上海市浦东新区"
+    assert saved[0].city == "上海"
+
+
 @pytest.mark.parametrize("page,reason", [
     ({"body": "安全验证", "links": []}, "rate_limit"),
     ({"body": "请先登录", "links": []}, "login_required"),

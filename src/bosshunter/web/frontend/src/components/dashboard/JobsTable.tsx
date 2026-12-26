@@ -158,7 +158,14 @@ export function JobsTable({ jobs, page, pageSize, total, onPageChange, selectedI
                         </div>
                       </td>
                       <td className="max-w-[220px] truncate px-4 py-3 font-bold text-foreground">{job.title}</td>
-                      <td className="px-4 py-3 text-muted">{job.city || '未识别'}</td>
+                      <td className="px-4 py-3 text-muted">
+                        <div>{job.city || '未识别'}</div>
+                        {job.company_address && (
+                          <div className="mt-1 max-w-[240px] truncate text-xs" title={`公司地址：${job.company_address}`}>
+                            公司地址：{job.company_address}
+                          </div>
+                        )}
+                      </td>
                       <td className="px-4 py-3 text-muted">{job.salary || '-'}</td>
                       <td className="px-4 py-3 text-xs">
                         <div className="font-bold text-foreground">{job.education || '学历未识别'}</div>

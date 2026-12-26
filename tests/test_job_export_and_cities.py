@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import sqlite3
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -302,6 +303,51 @@ def test_export_supports_multi_select_filters(tmp_path):
 	assert "boss-job" in text
 	assert "zhilian-job" in text
 	assert "other-job" not in text
+
+
+def test_export_includes_company_address_column(tmp_path):
+	db = get_db(tmp_path / "company-address-export.db")
+	try:
+		job = _job("addr-1")
+		job["company_address"] = "北京市海淀区中关村大街 1 号"
+		insert_job(db, job)
+		content, _, _ = export_jobs(db, format="csv", scope="all")
+	finally:
+		db.close()
+
+	rows = list(csv.reader(io.StringIO(content.decode("utf-8-sig"))))
+	assert "公司地址" in rows[0]
+	assert rows[1][rows[0].index("公司地址")] == "北京市海淀区中关村大街 1 号"
+
+
+def test_company_address_column_is_added_to_legacy_databases(tmp_path):
+	db_path = tmp_path / "legacy-address.db"
+	legacy = sqlite3.connect(db_path)
+	legacy.executescript(
+		"""
+		CREATE TABLE jobs (
+			id TEXT PRIMARY KEY, title TEXT NOT NULL, company TEXT NOT NULL,
+			salary TEXT, city TEXT, experience TEXT, jd TEXT, hr_name TEXT,
+			hr_title TEXT, hr_active TEXT, company_size TEXT, company_industry TEXT,
+			url TEXT, score INTEGER DEFAULT 0, score_reason TEXT, greeting TEXT,
+			status TEXT DEFAULT 'pending', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+			updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+		);
+		"""
+	)
+	legacy.commit()
+	legacy.close()
+	db = get_db(db_path)
+	try:
+		columns = {row[1] for row in db.execute("PRAGMA table_info(jobs)").fetchall()}
+		assert "company_address" in columns
+		job = _job("addr-legacy")
+		job["company_address"] = "上海市浦东新区"
+		assert insert_job(db, job)
+		row = dict(db.execute("SELECT * FROM jobs WHERE id = 'addr-legacy'").fetchone())
+	finally:
+		db.close()
+	assert row["company_address"] == "上海市浦东新区"
 
 
 def test_selected_export_rejects_missing_ids(tmp_path):

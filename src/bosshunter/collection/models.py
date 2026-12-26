@@ -59,6 +59,7 @@ class JobCandidate:
     hr_active: str = ""
     company_size: str = ""
     company_industry: str = ""
+    company_address: str = ""
     url: str = ""
     source_keyword: str = ""
     employment_source: str = ""
@@ -90,6 +91,7 @@ class JobCandidate:
             "hr_active": self.hr_active,
             "company_size": self.company_size,
             "company_industry": self.company_industry,
+            "company_address": self.company_address,
             "url": self.url,
             "source_platform": self.platform,
             "source_job_id": self.source_job_id,

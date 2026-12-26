@@ -62,6 +62,17 @@ class JobCandidateAsJobRecordTests(unittest.TestCase):
         self.assertEqual(record["source_keyword"], "Python")
         self.assertIn("recruitment_type", record)
 
+    def test_company_address_maps_into_job_record(self):
+        candidate = JobCandidate("boss", "1", "工程师", "公司", company_address="北京市海淀区中关村大街 1 号")
+
+        self.assertEqual(candidate.as_job_record()["company_address"], "北京市海淀区中关村大街 1 号")
+
+    def test_company_address_defaults_to_empty_string(self):
+        candidate = JobCandidate("boss", "1", "工程师", "公司")
+
+        self.assertEqual(candidate.company_address, "")
+        self.assertEqual(candidate.as_job_record()["company_address"], "")
+
     def test_recruitment_type_classified_when_unknown(self):
         candidate = JobCandidate("boss", "1", "校园招聘", "公司")
         record = candidate.as_job_record()

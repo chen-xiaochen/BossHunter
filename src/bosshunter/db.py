@@ -178,6 +178,7 @@ def _init_tables(conn: sqlite3.Connection) -> None:
     _migrate_outsourcing(conn)
     _migrate_platform_access_events(conn)
     _migrate_employment_source(conn)
+    _migrate_company_address(conn)
     _init_scoring_runs(conn)
     _init_collection_runs(conn)
     _init_collect_progress(conn)
@@ -525,6 +526,7 @@ def insert_job_if_new(
         "hr_active": job.get("hr_active", ""),
         "company_size": job.get("company_size", ""),
         "company_industry": job.get("company_industry", ""),
+        "company_address": job.get("company_address", ""),
         "url": job.get("url", ""),
         "source_platform": str(job.get("source_platform") or "boss"),
         "source_job_id": str(job.get("source_job_id") or "") or None,
@@ -550,13 +552,13 @@ def insert_job_if_new(
         """
         INSERT OR IGNORE INTO jobs (
             id, title, company, salary, city, experience, education, recruitment_type, jd,
-            hr_name, hr_title, hr_active, company_size, company_industry, url,
+            hr_name, hr_title, hr_active, company_size, company_industry, company_address, url,
             source_platform, source_job_id, source_keyword, source_city_code, employment_source,
             outsourcing_level, outsourcing_confirmed, outsourcing_matches,
             outsourcing_layers, outsourcing_updated_at, outsourcing_rules_version
         ) VALUES (
             :id, :title, :company, :salary, :city, :experience, :education, :recruitment_type, :jd,
-            :hr_name, :hr_title, :hr_active, :company_size, :company_industry, :url,
+            :hr_name, :hr_title, :hr_active, :company_size, :company_industry, :company_address, :url,
             :source_platform, :source_job_id, :source_keyword, :source_city_code, :employment_source,
             :outsourcing_level, :outsourcing_confirmed, :outsourcing_matches,
             :outsourcing_layers, :outsourcing_updated_at, :outsourcing_rules_version
@@ -1360,6 +1362,23 @@ def _migrate_employment_source(conn: sqlite3.Connection) -> None:
             # Keep going only when this column is now present. Any other migration
             # error, including a duplicate of a different column, still propagates.
             if "duplicate column name" not in str(exc).lower() or "employment_source" not in column_names():
+                raise
+    conn.commit()
+
+
+def _migrate_company_address(conn: sqlite3.Connection) -> None:
+    """Persist the collector-provided company address."""
+    def column_names() -> set[str]:
+        return {row[1] for row in conn.execute("PRAGMA table_info(jobs)").fetchall()}
+
+    if "company_address" not in column_names():
+        try:
+            conn.execute("ALTER TABLE jobs ADD COLUMN company_address TEXT NULL")
+        except sqlite3.OperationalError as exc:
+            # Two connections can both observe the missing column and then add it.
+            # Keep going only when this column is now present. Any other migration
+            # error, including a duplicate of a different column, still propagates.
+            if "duplicate column name" not in str(exc).lower() or "company_address" not in column_names():
                 raise
     conn.commit()
 
