@@ -42,6 +42,7 @@ interface Job {
   hr_active_days?: number | null
   company_size: string
   company_industry: string
+  company_address?: string
   url: string
   created_at: string
   updated_at?: string

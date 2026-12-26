@@ -37,6 +37,7 @@ EXPORT_COLUMNS = [
 	("HR 活跃度", "hr_active"),
 	("公司规模", "company_size"),
 	("公司行业", "company_industry"),
+	("公司地址", "company_address"),
 	("岗位链接", "url"),
 	("预筛分", "quick_score"),
 	("AI 分数", "score"),

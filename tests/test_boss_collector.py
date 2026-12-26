@@ -102,6 +102,10 @@ class BossCollectorUnitTests(TestCase):
         self.assertIn(".job-sec-text", JS_EXTRACT_DETAIL)
         self.assertIn(".info-primary", JS_EXTRACT_DETAIL)
 
+    def test_detail_script_targets_job_address(self):
+        self.assertIn(".job-address", JS_EXTRACT_DETAIL)
+        self.assertIn("info.company_address", JS_EXTRACT_DETAIL)
+
     def test_risk_detection_covers_captcha_and_block(self):
         self.assertIn("captcha", JS_DETECT_COLLECTION_RISK)
         self.assertIn("blocked", JS_DETECT_COLLECTION_RISK)
@@ -445,6 +449,32 @@ class BossCollectorCollectionTests(TestCase):
         merged = BossCollector._merge_detail(base, detail, "https://www.zhipin.com/job_detail/abc123.html")
         self.assertEqual(merged.title, "AI 工程师")
         self.assertEqual(merged.company, "示例科技")
+
+    def test_merge_detail_passes_company_address_from_detail(self):
+        base = JobCandidate(
+            platform="boss",
+            source_job_id="abc123",
+            title="AI 工程师",
+            company="示例科技",
+            url="/job_detail/abc123.html",
+            source_keyword="AI",
+        )
+        detail = {"jd": "负责开发。", "company_address": "北京市朝阳区望京 SOHO"}
+        merged = BossCollector._merge_detail(base, detail, "https://www.zhipin.com/job_detail/abc123.html")
+        self.assertEqual(merged.company_address, "北京市朝阳区望京 SOHO")
+
+    def test_merge_detail_keeps_candidate_company_address_when_detail_has_none(self):
+        base = JobCandidate(
+            platform="boss",
+            source_job_id="abc123",
+            title="AI 工程师",
+            company="示例科技",
+            url="/job_detail/abc123.html",
+            source_keyword="AI",
+            company_address="北京市海淀区",
+        )
+        merged = BossCollector._merge_detail(base, {"jd": "负责开发。"}, "https://www.zhipin.com/job_detail/abc123.html")
+        self.assertEqual(merged.company_address, "北京市海淀区")
 
 
 class BossFreshSearchTests(TestCase):
@@ -929,7 +959,7 @@ console.log(eval(script));
             "nameText": name_text, "nameChildren": name_children, "cardText": card_text,
             "activeNode": active_node, "onlineTag": online_tag,
         }])
-        proc = subprocess.run([node, "-e", harness], input=payload, capture_output=True, text=True, timeout=30)
+        proc = subprocess.run([node, "-e", harness], input=payload, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return json.loads(proc.stdout)
 
