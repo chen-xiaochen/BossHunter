@@ -109,3 +109,28 @@ bosshunter status --full    # 查看状态
 - 所有投递必须经过人工确认，不可跳过
 - 仅在配置的时间窗口内发送
 - 首次使用时必须提示封号风险
+
+<!-- doukui -->
+
+## Harness Plan Mode 优先级规则
+
+规划分两步走：先调研，后进 Plan。① 收到『给出方案 / 出方案 / 规划』类请求，先用只读手段（Read / Grep / Glob / codegraph / 文档查询）查清现状、约束与可复用点，查到足以写出可执行方案；这一步在 Plan 模式外完成，不改任何文件。② 调研收口后立即 `EnterPlanMode`。Plan 模式内只写计划文件（`~/.claude/plans/`，门控放行），审批走 `ExitPlanMode`；批准后门控自动复位，再把 skill 产物落盘（`docs/plan/`、`docs/wp/` 等）。③ 下列 skill 触发时调研还没做完的，先做完第①步再进 Plan。
+
+- `skill-task-creator`
+- `skill-batch-task-creator`
+- `skill-split-work-package`
+- `skill-agentic-loop`
+- `skill-doukui-plan`
+
+这些 skill 的 skill.md 中已标注 `plan_mode_required: true`，优先级高于 superpowers:brainstorming，全程不走 brainstorming 重型 spec 流程。
+
+<!-- doukui -->
+
+<!-- doukui-fusion-start -->
+## Doukui 主导 × Superpowers 辅助分工
+
+- **Doukui 完全主导**：全流程唯一总指挥（`skill-doukui-plan` 产 `docs/plan/` → `ExitPlanMode` P1 审批 → `skill-agentic-loop` / `skill-agent-dispatcher` 调度执行 → `doukui verify` P3 验收 → P4 汇报）
+- **Superpowers 辅助支援**：仅作内部质量支援层（Teamee 写码前用 TDD、Lead 重派前用 `systematic-debugging`；需求模糊时可做轻量澄清；验收与代码审查归 Doukui verify / code-reviewer 角色），不担任流程主导、不走 `superpowers:writing-plans` / `executing-plans`
+- **进度与门控唯一出口**：进度统一走 Doukui（`.claude/PROGRESS.md` / `task.md`），门控统一归 Doukui（P1 / P3），禁止双写或绕过
+- **先调研后 Plan**：新功能/改造先用只读手段调研到足以写出可执行方案，再进 Plan 模式用 `skill-doukui-plan` 产出 plan-reader 契约计划（`docs/plan/`）并走 `ExitPlanMode` 审批，无需先走 SP 重型 spec 流程
+<!-- doukui-fusion-end -->
