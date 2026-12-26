@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { OutsourcingBadge } from '@/components/jobs/OutsourcingBadge'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Ban, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Trash2 } from 'lucide-react'
+import { Ban, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Search, Trash2 } from 'lucide-react'
 import { getStatusLabel } from '@/lib/status'
 import { isExternalPlatform, PLATFORM_SHORT_LABELS, safeJobUrl } from '@/lib/platforms'
 import type { Job } from '@/hooks/useDashboard'
@@ -254,6 +254,16 @@ export function JobsTable({ jobs, page, pageSize, total, onPageChange, selectedI
                           <div className="max-w-2xl w-[calc(100vw-9rem)] md:w-[calc(100vw-22rem)]">
                             <InterviewPreparation key={job.id} job={job} />
                           </div>
+                          {company && (
+                            <button
+                              type="button"
+                              onClick={() => window.open('https://www.xiaohongshu.com/search_result?keyword=' + encodeURIComponent(company + ' 避雷'), '_blank', 'noopener')}
+                              title="在小红书搜索该公司的口碑与评价"
+                              className="my-4 inline-flex items-center gap-1 rounded-lg border border-card-border px-2 py-1.5 text-[11px] font-bold text-primary hover:bg-secondary"
+                            >
+                              <Search className="h-3.5 w-3.5" />检索公司口碑
+                            </button>
+                          )}
                           <div className="grid grid-cols-1 gap-4 text-sm lg:grid-cols-3">
                             <div className="rounded-2xl border border-card-border bg-card p-4">
                               <p className="mb-2 text-xs font-black text-primary">JD摘要</p>
